@@ -38,6 +38,16 @@
             border: 1px solid #777;
         }
 
+        #themeBtn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            background: #333;
+            color: white;
+        }
+
         ul {
             list-style: none;
             padding: 0;
@@ -75,7 +85,8 @@
 
         .container {
             margin: auto;
-            width: 650px;
+            width: 90%;
+            max-width: 650px;
             margin-top: 80px;
             padding: 25px;
             background: #ffffff;
@@ -104,6 +115,7 @@
             color: white;
             border-radius: 5px;
             cursor: pointer;
+            transition: 0.3s;
         }
 
         .input-group button:hover {
@@ -195,7 +207,8 @@
 <body>
     <div class="container">
         <h2>Task Manager List</h2>
-        <button id="themeBtn" onclick="toggletTheme()">🌙 Dark Mode</button>
+        <p>Organize your daily tasks efficiently</p>
+        <button id="themeBtn" onclick="toggleTheme()">🌙 Dark Mode</button>
         <div class="input-group">
             <select id="category">
                 <option value="Work">Work</option>
@@ -223,133 +236,281 @@
 
         <ul id="taskList"></ul>
         <p id="emptyMsg">No tasks yet</p>
+    </div>
 
-        <script>
-            function filterTasks(category, btn) {
-                let buttons = document.querySelectorAll(".filter-buttons button");
+    <script>
+        function filterTasks(category, btn) {
+            let buttons = document.querySelectorAll(".filter-buttons button");
 
-                buttons.forEach(b => b.classList.remove("active"));
+            buttons.forEach(b => b.classList.remove("active"));
 
-                btn.classList.add("active");
+            btn.classList.add("active");
 
-                updateTasks();
+            updateTasks();
+        }
+        function checkEmpty() {
+            let list = document.getElementById("taskList");
+            let msg = document.getElementById("emptyMsg");
+
+            if (list.children.length === 0) {
+                msg.style.display = "block";
+
+            } else {
+                msg.style.display = "none";
             }
-            function checkEmpty() {
-                let list = document.getElementById("taskList");
-                let msg = document.getElementById("emptyMsg");
 
-                if (list.children.length === 0) {
-                    msg.style.display = "block";
-
+        }
+        function searchTasks() {
+            let searchvalue = document.getElementById("searchInput").value.toLowerCase();
+            let tasks = document.querySelectorAll("#taskList li");
+            tasks.forEach(function (li) {
+                let text = li.childNodes[0].textContent.toLowerCase();
+                if (text.includes(searchvalue)) {
+                    li.style.display = "flex";
                 } else {
-                    msg.style.display = "none";
+                    li.style.display = "none";
                 }
+            });
+        }
+        function updateTasks() {
+            let searchValue = document.getElementById("searchInput").value.toLowerCase();
+            let activeCategory = document.querySelector(".filter-buttons .active")?.innerText || "All";
 
+            let tasks = document.querySelectorAll("#taskList li");
+
+            tasks.forEach(function (li) {
+                let text = li.childNodes[0].textContent.toLowerCase();
+                let category = li.getAttribute("data-category");
+
+                let matchSearch = text.includes(searchValue);
+                let matchCategory = (activeCategory === "All" || category === activeCategory);
+
+                if (matchSearch && matchCategory) {
+                    li.style.display = "flex";
+                } else {
+                    li.style.display = "none";
+                }
+            });
+        }
+        function updateStats() {
+            let total = document.querySelectorAll("#taskList li").length;
+
+            let completed = document.querySelectorAll("#taskList .completed").length;
+
+            let pending = total - completed;
+
+            let percentage = 0;
+
+            if (total > 0) {
+                percentage = (completed / total) * 100;
             }
-            function searchTasks() {
-                let searchvalue = document.getElementById("searchInput").value.toLowerCase();
-                let tasks = document.querySelectorAll("#taskList li");
-                tasks.forEach(function (li) {
-                    let text = li.childNodes[0].textContent.toLowerCase();
-                    if (text.includes(searchvalue)) {
-                        li.style.display = "flex";
-                    } else {
-                        li.style.display = "none";
-                    }
+
+            document.getElementById("progressBar").style.width =
+                percentage + "%";
+
+            document.getElementById("totalTasks").innerText = total;
+
+            document.getElementById("completedTasks").innerText = completed;
+
+            document.getElementById("pendingTasks").innerText = pending;
+        }
+
+        async function addTask() {
+            let taskInput = document.getElementById("taskInput");
+            let taskText = taskInput.value;
+            let dueDate = document.getElementById("dueDate").value;
+            let category = getCategoryFromAI(taskText);
+            let priority = getPriority(taskText);
+            taskText = rewriteTask(taskText);
+
+            if (taskText === "") {
+                alert("Please enter a task");
+                return;
+            }
+            let li = document.createElement("li");
+            li.classList.add("task-" + priority.toLocaleLowerCase());
+            li.setAttribute("data-category", category);
+            li.setAttribute("data-date", dueDate);
+            li.innerText = taskText;
+            let categorySpan = document.createElement("span");
+            categorySpan.innerText = " (" + category + ")";
+            li.appendChild(categorySpan);
+            let prioritySpan = document.createElement("span");
+            prioritySpan.innerText = " [" + priority + "]";
+            prioritySpan.classList.add("priority", priority.toLowerCase());
+            li.appendChild(prioritySpan);
+            li.onclick = function () {
+                li.classList.toggle("completed");
+                saveTasks();
+                updateStats();
+            };
+            let dateSpan = document.createElement("span");
+            dateSpan.innerText = dueDate ? "Due: " + dueDate : "No Due Date";
+            li.appendChild(dateSpan);
+
+            let deleteBtn = document.createElement("button");
+            deleteBtn.innerText = "❌";
+
+            deleteBtn.onclick = function (event) {
+                event.stopPropagation();
+                li.remove();
+                saveTasks();
+                checkEmpty();
+                updateStats();
+            };
+            let editBtn = document.createElement("button");
+            editBtn.innerText = "✏️";
+
+            editBtn.onclick = function (event) {
+                event.stopPropagation();
+                let newText = prompt("Edit your task:", li.firstChild.textContent);
+                if (newText !== null && newText.trim() !== "") {
+                    li.childNodes[0].textContent = newText;
+                    saveTasks();
+                }
+            };
+            li.appendChild(deleteBtn);
+            li.appendChild(editBtn);
+            document.getElementById("taskList").appendChild(li);
+
+            taskInput.value = "";
+            saveTasks();
+            checkEmpty();
+            updateStats();
+            taskInput.focus();
+
+        }
+        function getCategoryFromAI(taskText) {
+            taskText = taskText.toLowerCase();
+
+            const workKeywords = [
+                "study", "project", "assignment", "meeting",
+                "code", "exam", "ppt", "presentation", "work", "office"
+            ];
+            const personalKeywords = ["gym", "shop", "buy", "family", "call", "travel"];
+
+            if (workKeywords.some(word => taskText.includes(word))) {
+                return "Work";
+            }
+
+            if (personalKeywords.some(word => taskText.includes(word))) {
+                return "Personal";
+            }
+
+            return "Personal";
+        }
+        function rewriteTask(taskText) {
+            if (taskText.length < 10) {
+                return "Complete: " + taskText + " properly";
+            }
+            return taskText;
+        }
+        function getPriority(taskText) {
+            taskText = taskText.toLowerCase();
+
+            const highPriority = [
+                "urgent",
+                "asap",
+                "important",
+                "today",
+                "deadline",
+                "submission",
+                "submit",
+                "project",
+                "exam",
+                "interview"
+            ];
+
+            const lowPriority = [
+                "later",
+                "tomorrow",
+                "weekend",
+                "sometime"
+            ];
+
+            if (highPriority.some(word => taskText.includes(word))) {
+                return "High";
+            }
+
+            if (lowPriority.some(word => taskText.includes(word))) {
+                return "Low";
+            }
+
+            return "Medium";
+        }
+
+        document.getElementById("taskInput").addEventListener("keypress", function (e) {
+            if (e.key === "Enter") {
+                addTask();
+            }
+
+        });
+
+        function saveTasks() {
+            let tasks = [];
+            let listItems = document.querySelectorAll("#taskList li");
+
+            listItems.forEach(function (li) {
+                tasks.push({
+                    text: li.childNodes[0].textContent.trim(),
+                    completed: li.classList.contains("completed"),
+                    category: li.getAttribute("data-category"),
+                    priority: li.querySelector(".priority").innerText.replace(/[\[\]]/g, ""),
+                    dueDate: li.getAttribute("data-date")
                 });
+            });
+
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+        }
+        function toggleTheme() {
+            document.body.classList.toggle("dark-mode");
+
+            if (document.body.classList.contains("dark-mode")) {
+                localStorage.setItem("theme", "dark");
+            } else {
+                localStorage.setItem("theme", "light");
             }
-            function updateTasks() {
-                let searchValue = document.getElementById("searchInput").value.toLowerCase();
-                let activeCategory = document.querySelector(".filter-buttons .active")?.innerText || "All";
-
-                let tasks = document.querySelectorAll("#taskList li");
-
-                tasks.forEach(function (li) {
-                    let text = li.childNodes[0].textContent.toLowerCase();
-                    let category = li.getAttribute("data-category");
-
-                    let matchSearch = text.includes(searchValue);
-                    let matchCategory = (activeCategory === "All" || category === activeCategory);
-
-                    if (matchSearch && matchCategory) {
-                        li.style.display = "flex";
-                    } else {
-                        li.style.display = "none";
-                    }
-                });
+        }
+        window.onload = function () {
+            if (localStorage.getItem("theme") === "dark") {
+                document.body.classList.add("dark-mode");
             }
-            function updateStats() {
-                let total = document.querySelectorAll("#taskList li").length;
-
-                let completed = document.querySelectorAll("#taskList .completed").length;
-
-                let pending = total - completed;
-
-                let percentage = 0;
-
-                if (total > 0) {
-                    percentage = (completed / total) * 100;
-                }
-
-                document.getElementById("progressBar").style.width =
-                    percentage + "%";
-
-                document.getElementById("totalTasks").innerText = total;
-
-                document.getElementById("completedTasks").innerText = completed;
-
-                document.getElementById("pendingTasks").innerText = pending;
-            }
-
-            async function addTask() {
-                let taskInput = document.getElementById("taskInput");
-                let taskText = taskInput.value;
-                let dueDate = document.getElementById("dueDate").value;
-                let category = getCategoryFromAI(taskText);
-                let priority = getPriority(taskText);
-                taskText = rewriteTask(taskText);
-
-                if (taskText === "") {
-                    alert("Please enter a task");
-                    return;
-                }
+            let savedTasks = JSON.parse(localStorage.getItem("tasks")) || [];
+            savedTasks.forEach(function (task) {
                 let li = document.createElement("li");
-                li.classList.add("task-" + priority.toLocaleLowerCase());
-                li.setAttribute("data-category", category);
-                li.setAttribute("data-date", dueDate);
-                li.innerText = taskText;
+                li.classList.add("task-" + task.priority.toLowerCase());
+                li.innerText = task.text;
+                li.setAttribute("data-category", task.category);
                 let categorySpan = document.createElement("span");
-                categorySpan.innerText = " (" + category + ")";
+                categorySpan.innerText = " (" + task.category + ")";
                 li.appendChild(categorySpan);
+                let dateSpan = document.createElement("span");
+                dateSpan.innerText = task.dueDate ? "Due :" + task.dueDate : "No Due Date";
+                li.appendChild(dateSpan);
                 let prioritySpan = document.createElement("span");
-                prioritySpan.innerText = " [" + priority + "]";
-                prioritySpan.classList.add("priority", priority.toLowerCase());
+                prioritySpan.innerText = " [" + task.priority + "]";
+                prioritySpan.classList.add("priority", task.priority.toLowerCase());
                 li.appendChild(prioritySpan);
                 li.onclick = function () {
                     li.classList.toggle("completed");
                     saveTasks();
                     updateStats();
                 };
-                let dateSpan = document.createElement("span");
-                dateSpan.innerText = "Due: " + dueDate;
-                li.appendChild(dateSpan);
-
+                if (task.completed) {
+                    li.classList.add("completed");
+                }
                 let deleteBtn = document.createElement("button");
                 deleteBtn.innerText = "❌";
-
                 deleteBtn.onclick = function (event) {
                     event.stopPropagation();
                     li.remove();
                     saveTasks();
-                    checkEmpty();
-                    updateStats();
                 };
                 let editBtn = document.createElement("button");
                 editBtn.innerText = "✏️";
-
                 editBtn.onclick = function (event) {
                     event.stopPropagation();
-                    let newText = prompt("Edit your task:", li.firstChild.textContent);
+                    let newText = prompt("Edit your task: ", task.text);
                     if (newText !== null && newText.trim() !== "") {
                         li.childNodes[0].textContent = newText;
                         saveTasks();
@@ -358,151 +519,11 @@
                 li.appendChild(deleteBtn);
                 li.appendChild(editBtn);
                 document.getElementById("taskList").appendChild(li);
-
-                taskInput.value = "";
-                saveTasks();
-                console.log("Category:", category);
-                checkEmpty();
-                updateStats();
-                taskInput.focus();
-
-            }
-            function getCategoryFromAI(taskText) {
-                taskText = taskText.toLowerCase();
-
-                const workKeywords = [
-                    "study", "project", "assignment", "meeting",
-                    "code", "exam", "ppt", "presentation", "work", "office"
-                ];
-                const personalKeywords = ["gym", "shop", "buy", "family", "call", "travel"];
-
-                if (workKeywords.some(word => taskText.includes(word))) {
-                    return "Work";
-                }
-
-                if (personalKeywords.some(word => taskText.includes(word))) {
-                    return "Personal";
-                }
-
-                return "Personal";
-            }
-            function rewriteTask(taskText) {
-                if (taskText.length < 10) {
-                    return "Complete: " + taskText + " properly";
-                }
-                return taskText;
-            }
-            function getPriority(taskText) {
-                taskText = taskText.toLowerCase();
-
-                const highPriority = [
-                    "urgent",
-                    "asap",
-                    "important",
-                    "today",
-                    "deadline",
-                    "submission",
-                    "submit",
-                    "project",
-                    "exam",
-                    "interview"
-                ];
-
-                const lowPriority = [
-                    "later",
-                    "tomorrow",
-                    "weekend",
-                    "sometime"
-                ];
-
-                if (highPriority.some(word => taskText.includes(word))) {
-                    return "High";
-                }
-
-                if (lowPriority.some(word => taskText.includes(word))) {
-                    return "Low";
-                }
-
-                return "Medium";
-            }
-
-            document.getElementById("taskInput").addEventListener("keypress", function (e) {
-                if (e.key === "Enter") {
-                    addTask();
-                }
-
             });
-
-            function saveTasks() {
-                let tasks = [];
-                let listItems = document.querySelectorAll("#taskList li");
-
-                listItems.forEach(function (li) {
-                    tasks.push({
-                        text: li.childNodes[0].textContent.trim(),
-                        completed: li.classList.contains("completed"),
-                        category: li.getAttribute("data-category"),
-                        priority: li.querySelector(".priority").innerText.replace(/[\[\]]/g, ""),
-                        dueDate: li.getAttribute("data-date")
-                    });
-                });
-
-                localStorage.setItem("tasks", JSON.stringify(tasks));
-            }
-            function toggletTheme() {
-                document.body.classList.toggle("dark-mode");
-
-            }
-            window.onload = function () {
-                let savedTasks = JSON.parse(localStorage.getItem("tasks")) || [];
-                savedTasks.forEach(function (task) {
-                    let li = document.createElement("li");
-                    li.classList.add("task-" + priority.toLowerCase());
-                    li.innerText = task.text;
-                    li.setAttribute("data-category", task.category);
-                    let categorySpan = document.createElement("span");
-                    categorySpan.innerText = " (" + task.category + ")";
-                    li.appendChild(categorySpan);
-                    let dateSpan = document.createElement("span");
-                    dateSpan.innerText = "Due :" + task.dueDate;
-                    li.appendChild(dateSpan);
-                    let prioritySpan = document.createElement("span");
-                    prioritySpan.innerText = " [" + task.priority + "]";
-                    prioritySpan.classList.add("priority", task.priority.toLowerCase());
-                    li.appendChild(prioritySpan);
-                    li.onclick = function () {
-                        li.classList.toggle("completed");
-                        saveTasks();
-                        updateStats();
-                    };
-                    if (task.completed) {
-                        li.classList.add("completed");
-                    }
-                    let deleteBtn = document.createElement("button");
-                    deleteBtn.innerText = "❌";
-                    deleteBtn.onclick = function (event) {
-                        event.stopPropagation();
-                        li.remove();
-                        saveTasks();
-                    };
-                    let editBtn = document.createElement("button");
-                    editBtn.innerText = "✏️";
-                    editBtn.onclick = function (event) {
-                        event.stopPropagation();
-                        let newText = prompt("Edit your task: ", task.text);
-                        if (newText !== null && newText.trim() !== "") {
-                            li.childNodes[0].textContent = newText;
-                            saveTasks();
-                        }
-                    };
-                    li.appendChild(deleteBtn);
-                    li.appendChild(editBtn);
-                    document.getElementById("taskList").appendChild(li);
-                });
-                checkEmpty();
-                updateStats();
-            }
-        </script>
+            checkEmpty();
+            updateStats();
+        }
+    </script>
 
 </body>
 
